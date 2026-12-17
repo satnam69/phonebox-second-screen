@@ -16,14 +16,15 @@ public sealed class Tray : IHostedService
     private readonly ConfigStore _config;
     private readonly UsbTrust? _trust;
     private readonly ILogger<Tray>? _log;
+    private readonly SecondaryMonitorService _monitor;
     private static readonly ResourceManager Strings = new("PhoneBox.Agent.TrayStrings", typeof(Tray).Assembly);
     private Thread? _thread;
     private ApplicationContext? _ctx;
     private Control? _invoker;
     private NotifyIcon? _icon;
 
-    public Tray(IHostApplicationLifetime life, AdbReverse adb, AgentEndpoint endpoint, ConfigStore config, UsbTrust? trust = null,
-        ILogger<Tray>? log = null)
+    public Tray(IHostApplicationLifetime life, AdbReverse adb, AgentEndpoint endpoint, ConfigStore config, SecondaryMonitorService monitor,
+        UsbTrust? trust = null, ILogger<Tray>? log = null)
     {
         _log = log;
         SettingsUrl = endpoint.SettingsUrl;
@@ -31,6 +32,7 @@ public sealed class Tray : IHostedService
         _adb = adb;
         _config = config;
         _trust = trust;
+        _monitor = monitor;
     }
 
     public Task StartAsync(CancellationToken ct)
@@ -119,6 +121,14 @@ public sealed class Tray : IHostedService
                 try { _icon?.ShowBalloonTip(10_000, "PhoneBox", Text("openPanelFailed", UiCulture()), ToolTipIcon.Warning); } catch { }
             }
         });
+        var secondaryMonitor = new ToolStripMenuItem("Secondary monitor");
+        secondaryMonitor.Click += async (_, _) =>
+        {
+            var next = !_monitor.GetStatus().Enabled;
+            await _monitor.SetEnabledAsync(next);
+            secondaryMonitor.Checked = _monitor.GetStatus().Enabled;
+        };
+        menu.Items.Add(secondaryMonitor);
         menu.Items.Add(new ToolStripSeparator());
         var editConfig = menu.Items.Add("", null, (_, _) => OpenInEditor(AppPaths.ConfigPath));
         var openLog = menu.Items.Add("", null, (_, _) => OpenInEditor(AppPaths.LogPath));
@@ -143,6 +153,7 @@ public sealed class Tray : IHostedService
             autostart.Text = Text("autostart", culture);
             quit.Text = Text("quit", culture);
             status.Text = Status(culture);
+            secondaryMonitor.Checked = _monitor.GetStatus().Enabled;
             _icon!.Text = Tooltip(culture);
             autostart.Checked = File.Exists(AppPaths.StartupShortcut);
           }

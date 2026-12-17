@@ -58,30 +58,28 @@ their own layouts, or switch one phone between paired computers.
 
 ## Second screen (this fork)
 
-This is a fork of [ersinkoc/phonebox](https://github.com/ersinkoc/phonebox) that adds one thing: a key that gives your
-computer a second monitor, shown on the phone. **Windows only.** The download links below lead to the original
-PhoneBox, which does not have this key, so build the agent from this repository.
+This is a fork of [ersinkoc/phonebox](https://github.com/ersinkoc/phonebox) that adds a second screen: the phone becomes a
+full-screen monitor for your Windows computer, with touch. It builds on the work of **Abhinav**
+([pull request 1883](https://github.com/ersinkoc/phonebox/pull/1883)).
 
-**You need**
+**You need both the agent and the Android app built from this repository.** The download links below lead to the original
+PhoneBox, which does not have this feature.
 
-- The [Parsec Virtual Display Driver](https://github.com/nomi-san/parsec-vdd) (Parsec can install it too)
+- A virtual display driver: the [Parsec Virtual Display Driver](https://github.com/nomi-san/parsec-vdd) or the
+  [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (not needed for Duplicate)
 - [FFmpeg](https://ffmpeg.org/) (`winget install Gyan.FFmpeg`)
-- The .NET 10 SDK (`winget install Microsoft.DotNet.SDK.10`) and the PhoneBox Android app
-
-**Build and start the agent** (quit an installed PhoneBox first)
 
 ```powershell
-dotnet run --project agent/PhoneBox.Agent -c Release -f net10.0-windows10.0.19041.0
+dotnet publish agent/PhoneBox.Agent -c Release -f net10.0-windows10.0.19041.0 -o C:\PhoneBoxSecondScreen
+cd android; ./gradlew assembleDebug
 ```
 
-**Set it up once**, in PhoneBox settings on the computer
+Android will not install this app over the original one: uninstall that first, install
+`android/app/build/outputs/apk/debug/app-debug.apk`, then pair again.
 
-1. Add a shortcut with the preset *Built-in: second screen on / off* and put it on a Shortcuts widget.
-2. Add this computer's screen as a camera, then put a Camera widget on a new page.
-3. On that widget, turn on *Tap to enlarge* and *Control this computer*.
-
-**Use it:** tap the key, open the Camera picture on the phone, and switch to the new display. Tap the key again to remove
-the monitor. It also disappears when the agent quits.
+**Settings** (on the computer, *Secondary Monitor*): mode (Extend or Duplicate), position (left or right), size, frame
+rate, bit rate and touch. Switch it on there, from the tray menu, or with a key using the *second screen* preset. The
+phone goes full screen by itself; the *Panel* button on it returns to PhoneBox.
 
 ## What you can do
 

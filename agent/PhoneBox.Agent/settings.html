@@ -1976,6 +1976,30 @@ codex</pre>
       </div>
 
       <div class="card" data-area="system">
+        <h3>Secondary Monitor (Extended Display)</h3>
+        <p class="hint" style="margin:0 0 10px">Use your connected Android phone or tablet as a true extended monitor over USB or Wi-Fi. Turning it on attaches a virtual display on this computer and switches the phone into always-on Monitor Mode.</p>
+        <div class="row" style="gap:10px;margin:4px 0 10px;align-items:center">
+          <label class="switch"><input type="checkbox" id="monitorEnabled"><span></span></label>
+          <span><strong>Enable Secondary Monitor</strong></span>
+          <span class="hint" id="monitorStatus" role="status" aria-live="polite" style="margin-left:auto"></span>
+        </div>
+        <p class="hint" id="monitorHint" style="margin:0 0 10px;color:var(--warn)" hidden></p>
+        <div class="row" style="gap:12px;margin-top:8px;flex-wrap:wrap">
+          <div class="field" style="max-width:200px"><label for="monitorMode">Mode</label><select id="monitorMode"><option value="extend">Extend (second monitor)</option><option value="duplicate">Duplicate (copy of main)</option></select></div>
+          <div class="field" style="max-width:160px"><label for="monitorSide">Position</label><select id="monitorSide"><option value="right">Right of main</option><option value="left">Left of main</option></select></div>
+          <div class="field" style="max-width:130px"><label for="monitorWidth">Width</label><input type="number" id="monitorWidth" min="640" max="3840" step="2" value="1920"></div>
+          <div class="field" style="max-width:130px"><label for="monitorHeight">Height</label><input type="number" id="monitorHeight" min="480" max="2160" step="2" value="1080"></div>
+          <div class="field" style="max-width:110px"><label for="monitorFps">FPS</label><input type="number" id="monitorFps" min="10" max="60" value="30"></div>
+          <div class="field" style="max-width:130px"><label for="monitorBitrate">Bitrate (Mbps)</label><input type="number" id="monitorBitrate" min="2" max="30" value="8"></div>
+        </div>
+        <div class="row" style="gap:16px;margin-top:8px;flex-wrap:wrap;align-items:center">
+          <label class="check"><input type="checkbox" id="monitorTouch" checked> <span>Touch input controls mouse</span></label>
+          <label class="check"><input type="checkbox" id="monitorAlwaysOn" checked> <span>Keep phone screen always on</span></label>
+          <button class="btn sm" type="button" id="monitorApply" style="margin-left:auto">Apply display settings</button>
+        </div>
+      </div>
+
+      <div class="card" data-area="system">
         <h3 data-i18n="s.conn.title">Phone connection</h3>
         <div id="usbUntrusted" role="group" aria-labelledby="usbUntrustedHint" hidden style="margin:0 0 12px">
           <p class="hint" id="usbUntrustedHint" style="margin:0 0 6px;color:var(--warn)" data-i18n="s.conn.untrustedHint">PhoneBox leaves a phone plugged in over USB alone until you trust it here, so a phone someone else plugs in gets nothing. Trust only your own phone.</p>
@@ -12830,6 +12854,97 @@ fitLeads();
 load();
 setInterval(loadInfo, 5000);
 $('ignoredDeviceSerials').addEventListener('input', renderIgnoredNames);
+
+(function initSecondaryMonitorUi() {
+  const enabledEl = $('monitorEnabled');
+  const statusEl = $('monitorStatus');
+  const hintEl = $('monitorHint');
+  const wEl = $('monitorWidth');
+  const hEl = $('monitorHeight');
+  const fpsEl = $('monitorFps');
+  const brEl = $('monitorBitrate');
+  const touchEl = $('monitorTouch');
+  const alwaysEl = $('monitorAlwaysOn');
+  const applyEl = $('monitorApply');
+  if (!enabledEl) return;
+
+  let loadedOnce = false;
+  function renderStatus(s) {
+    if (!s) return;
+    enabledEl.checked = !!s.enabled;
+    if (!loadedOnce) {
+      loadedOnce = true;
+      $('monitorMode').value = s.mode || 'extend';
+      $('monitorSide').value = s.side || 'right';
+      wEl.value = s.width || 1920;
+      hEl.value = s.height || 1080;
+      fpsEl.value = s.fps || 30;
+      brEl.value = s.bitrateMbps || 8;
+      touchEl.checked = s.touchInput !== false;
+      alwaysEl.checked = s.alwaysOnPhone !== false;
+    }
+    const parts = [s.active ? 'Active' : (s.enabled ? 'Starting…' : 'Off')];
+    if (s.driverName) parts.push(s.driverName);
+    if (s.connectedClients > 0) parts.push(`${s.connectedClients} screen(s)`);
+    statusEl.textContent = parts.join(' · ');
+
+    const warn = s.error || (!s.driverInstalled && s.installHint) || (!s.ffmpegAvailable ? 'ffmpeg not found (required for H.264 streaming).' : '');
+    if (warn) {
+      hintEl.textContent = warn;
+      hintEl.hidden = false;
+    } else {
+      hintEl.hidden = true;
+    }
+  }
+
+  async function refreshMonitor() {
+    try {
+      const r = await fetch('/api/monitor/status');
+      if (r.ok) renderStatus(await r.json());
+    } catch {}
+  }
+
+  enabledEl.addEventListener('change', async () => {
+    enabledEl.disabled = true;
+    try {
+      const r = await fetch('/api/monitor/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: enabledEl.checked })
+      });
+      if (r.ok) renderStatus(await r.json());
+    } finally {
+      enabledEl.disabled = false;
+    }
+  });
+
+  applyEl.addEventListener('click', async () => {
+    applyEl.disabled = true;
+    try {
+      const r = await fetch('/api/monitor/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          enabled: enabledEl.checked,
+          mode: $('monitorMode').value,
+          side: $('monitorSide').value,
+          width: parseInt(wEl.value, 10) || 1920,
+          height: parseInt(hEl.value, 10) || 1080,
+          fps: parseInt(fpsEl.value, 10) || 30,
+          bitrateMbps: parseInt(brEl.value, 10) || 8,
+          touchInput: !!touchEl.checked,
+          alwaysOnPhone: !!alwaysEl.checked
+        })
+      });
+      if (r.ok) renderStatus(await r.json());
+    } finally {
+      applyEl.disabled = false;
+    }
+  });
+
+  refreshMonitor();
+  setInterval(refreshMonitor, 4000);
+})();
 </script>
 </body>
 </html>

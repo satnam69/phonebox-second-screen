@@ -52,7 +52,9 @@ public static class Shortcuts
 
     internal static ScreenPower Screens { get; set; } = ScreenPower.Create();
 
-    internal static SecondScreen Second { get; set; } = SecondScreen.Create();
+    /// <summary>Switches the second screen and reads it; the agent sets both at its start.</summary>
+    internal static Func<string?>? ToggleSecondScreen { get; set; }
+    internal static Func<bool>? SecondScreenOn { get; set; }
 
     private static void PlatformLock()
     {
@@ -128,7 +130,7 @@ public static class Shortcuts
         // lit while the screens are on
         if (sc.Cmd == "builtin:screens" && sc.StateKey is null) return Screens.Supported ? !Screens.Off : null;
         // lit while the virtual monitor is plugged in
-        if (sc.Cmd == "builtin:second-screen" && sc.StateKey is null) return Second.On;
+        if (sc.Cmd == "builtin:second-screen" && sc.StateKey is null) return SecondScreenOn?.Invoke();
         if (sc.StateKey is not null) return PushIsOn(push, sc.StateKey);
         return Remembered.TryGetValue(sc.Id, out var r) && r;
     }
@@ -416,7 +418,8 @@ public static class Shortcuts
                     Screens.Toggle();
                     break;
                 case "builtin:second-screen":
-                    Second.Toggle();
+                    if (ToggleSecondScreen is not { } toggle) throw new InvalidOperationException("the second screen is not ready yet");
+                    if (toggle() is { } notShown) throw new InvalidOperationException(notShown);
                     break;
                 case "builtin:lock":
                     LockComputer();
