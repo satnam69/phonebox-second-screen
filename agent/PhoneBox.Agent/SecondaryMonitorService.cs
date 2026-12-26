@@ -145,6 +145,7 @@ public sealed class SecondaryMonitorService : IHostedService, IDisposable
         try
         {
             _config.UpdateMonitor(m => m.Enabled = enabled);
+            _restarts = 0;
 
             if (!enabled)
             {
@@ -174,6 +175,7 @@ public sealed class SecondaryMonitorService : IHostedService, IDisposable
         await _gate.WaitAsync(ct);
         try
         {
+            _restarts = 0;
             _config.UpdateMonitor(m =>
             {
                 m.Enabled = updated.Enabled;
@@ -413,7 +415,7 @@ public sealed class SecondaryMonitorService : IHostedService, IDisposable
         if (ct.IsCancellationRequested) return;
         // the capture also ends when Windows is still arranging the screens: start it again, but not for ever
         if (Environment.TickCount64 - started > 60_000) _restarts = 0;
-        if (++_restarts > 3) return;
+        if (++_restarts > 8) return;
         _log.LogWarning("Secondary monitor capture ended ({Error}): starting it again", _lastError);
         _ = Task.Run(() => RestartAsync(ct));
     }
@@ -425,12 +427,20 @@ public sealed class SecondaryMonitorService : IHostedService, IDisposable
         try
         {
             if (stopped.IsCancellationRequested || _disposed || !_config.Get().Monitor.Enabled) return;
-            // plugging the monitor in again blinks every screen, so that is the last try (the monitor may be gone)
-            if (_restarts < 3 && _bounds is { } bounds && _findFfmpeg() is { } ffmpeg)
+            // Windows may have switched the new screen off again: attaching a plugged monitor does not replug it, so
+            // the other screens don't blink. Unplugging is one try only, for a monitor that no longer answers.
+            var cfg = _config.Get().Monitor;
+            if (_restarts != 4 && cfg.Mode != "duplicate" && _findFfmpeg() is { } ffmpeg)
             {
-                _nalBuffer.Reset();
-                StartCapture(ffmpeg, bounds, _config.Get().Monitor);
-                return;
+                var (bounds, error) = await _backend.AttachAsync(cfg.Width, cfg.Height, cfg.Fps, cfg.Side == "left", CancellationToken.None);
+                if (bounds is not null)
+                {
+                    _bounds = bounds;
+                    _nalBuffer.Reset();
+                    StartCapture(ffmpeg, bounds, cfg);
+                    return;
+                }
+                _lastError = error;
             }
             await StopCaptureAndDetachNoLockAsync(CancellationToken.None);
             await StartCaptureAndAttachNoLockAsync(CancellationToken.None);
