@@ -56,6 +56,33 @@ PhoneBox pairs a full-screen **Android app** with a small **desktop agent**. Bui
 visual editor: **170 widgets**, **36 templates**, multiple pages and a live preview. Connect several phones with
 their own layouts, or switch one phone between paired computers.
 
+## Second screen (this fork)
+
+This is a fork of [ersinkoc/phonebox](https://github.com/ersinkoc/phonebox) that adds one thing: a key that gives your
+computer a second monitor, shown on the phone. **Windows only.** The download links below lead to the original
+PhoneBox, which does not have this key, so build the agent from this repository.
+
+**You need**
+
+- The [Parsec Virtual Display Driver](https://github.com/nomi-san/parsec-vdd) (Parsec can install it too)
+- [FFmpeg](https://ffmpeg.org/) (`winget install Gyan.FFmpeg`)
+- The .NET 10 SDK (`winget install Microsoft.DotNet.SDK.10`) and the PhoneBox Android app
+
+**Build and start the agent** (quit an installed PhoneBox first)
+
+```powershell
+dotnet run --project agent/PhoneBox.Agent -c Release -f net10.0-windows10.0.19041.0
+```
+
+**Set it up once**, in PhoneBox settings on the computer
+
+1. Add a shortcut with the preset *Built-in: second screen on / off* and put it on a Shortcuts widget.
+2. Add this computer's screen as a camera, then put a Camera widget on a new page.
+3. On that widget, turn on *Tap to enlarge* and *Control this computer*.
+
+**Use it:** tap the key, open the Camera picture on the phone, and switch to the new display. Tap the key again to remove
+the monitor. It also disappears when the agent quits.
+
 ## What you can do
 
 | Use it for | What appears on the phone |

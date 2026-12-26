@@ -11,7 +11,7 @@ namespace PhoneBox.Agent;
 public static class Shortcuts
 {
     /// <summary>Keys that read their on / off state from the computer: always on / off keys, with no state key or off action.</summary>
-    public static bool HasOwnState(string? cmd) => cmd is "builtin:mute" or "builtin:screens" or PhoneDevices.MicCmd or PhoneDevices.MicPowerCmd or NotifySoundCmd;
+    public static bool HasOwnState(string? cmd) => cmd is "builtin:mute" or "builtin:screens" or "builtin:second-screen" or PhoneDevices.MicCmd or PhoneDevices.MicPowerCmd or NotifySoundCmd;
 
     /// <summary>Switches Settings › Display › Sound when a notification arrives (#1835); the arguments on or off set it.</summary>
     public const string NotifySoundCmd = "builtin:notify-sound";
@@ -51,6 +51,8 @@ public static class Shortcuts
     internal static Action LockComputer { get; set; } = PlatformLock;
 
     internal static ScreenPower Screens { get; set; } = ScreenPower.Create();
+
+    internal static SecondScreen Second { get; set; } = SecondScreen.Create();
 
     private static void PlatformLock()
     {
@@ -125,6 +127,8 @@ public static class Shortcuts
         if (sc.Cmd == NotifySoundCmd && sc.StateKey is null) return NotifySoundOn?.Invoke();
         // lit while the screens are on
         if (sc.Cmd == "builtin:screens" && sc.StateKey is null) return Screens.Supported ? !Screens.Off : null;
+        // lit while the virtual monitor is plugged in
+        if (sc.Cmd == "builtin:second-screen" && sc.StateKey is null) return Second.On;
         if (sc.StateKey is not null) return PushIsOn(push, sc.StateKey);
         return Remembered.TryGetValue(sc.Id, out var r) && r;
     }
@@ -410,6 +414,9 @@ public static class Shortcuts
                     break;
                 case "builtin:screens":
                     Screens.Toggle();
+                    break;
+                case "builtin:second-screen":
+                    Second.Toggle();
                     break;
                 case "builtin:lock":
                     LockComputer();

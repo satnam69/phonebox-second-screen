@@ -2617,7 +2617,7 @@ const PRESETS_MACOS = [
 ];
 const presets = () => (osName === 'linux' ? PRESETS_LINUX : osName === 'macos' ? PRESETS_MACOS : PRESETS);
 // keys that read their on / off state from the computer (Shortcuts.HasOwnState)
-const OWN_STATE_CMDS = ['builtin:mute', 'builtin:screens', 'builtin:phone-mic', 'builtin:phone-mic-power', 'builtin:notify-sound'];
+const OWN_STATE_CMDS = ['builtin:mute', 'builtin:screens', 'builtin:second-screen', 'builtin:phone-mic', 'builtin:phone-mic-power', 'builtin:notify-sound'];
 const ownState = (cmd) => OWN_STATE_CMDS.includes((cmd || '').trim());
 const PRESETS = [
   ['', 'Pick a preset…'],
@@ -2631,6 +2631,7 @@ const PRESETS = [
   ['builtin:mute', 'Built-in: toggle mute'],
   ['builtin:monitor-off', 'Built-in: turn monitors off'],
   ['builtin:screens', 'Built-in: screens off / on (one key, each monitor)'],
+  ['builtin:second-screen', 'Built-in: second screen on / off (virtual monitor for the phone)'],
   ['builtin:lock', 'Built-in: lock the PC'],
   ['builtin:wake', 'Built-in: wake a computer (Wake-on-LAN; args: MAC)'],
   ['builtin:notify-sound', 'Built-in: notification sound on / off (args: on or off to set it)'],
