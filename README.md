@@ -77,6 +77,10 @@ cd android; ./gradlew assembleDebug
 Android will not install this app over the original one: uninstall that first, install
 `android/app/build/outputs/apk/debug/app-debug.apk`, then pair again.
 
+**A picture the shape of your phone:** the Parsec driver offers only usual monitor sizes. To add yours (for example
+2400 x 1080), create the registry key `HKLM\SOFTWARE\Parsec\vdd\0` with the DWORD values `width`, `height` and `hz`
+(administrator needed; keys `0` to `4`), then switch the second screen off and on.
+
 **Settings** (on the computer, *Secondary Monitor*): mode (Extend or Duplicate), position (left or right), size, frame
 rate, bit rate and touch. Switch it on there, from the tray menu, or with a key using the *second screen* preset. The
 phone goes full screen by itself; the *Panel* button on it returns to PhoneBox.
