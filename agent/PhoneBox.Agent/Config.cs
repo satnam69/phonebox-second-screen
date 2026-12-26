@@ -1043,8 +1043,9 @@ public sealed class LanConfig
 
 public sealed class UpdateConfig
 {
-    /// <summary>Install new GitHub releases automatically (phone app over USB, agent in place).</summary>
-    public bool Auto { get; set; } = true;
+    /// <summary>Install new GitHub releases automatically (phone app over USB, agent in place).
+    /// Off in this fork: the releases are the original PhoneBox, which has no second screen.</summary>
+    public bool Auto { get; set; }
     public string Repo { get; set; } = "ersinkoc/phonebox";
 }
 

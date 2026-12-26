@@ -62,6 +62,9 @@ This is a fork of [ersinkoc/phonebox](https://github.com/ersinkoc/phonebox) that
 full-screen monitor for your Windows computer, with touch. It builds on the work of **Abhinav**
 ([pull request 1883](https://github.com/ersinkoc/phonebox/pull/1883)).
 
+**Auto-update is off in this fork.** Updates come from the original PhoneBox, so installing one removes the second
+screen.
+
 **You need both the agent and the Android app built from this repository.** The download links below lead to the original
 PhoneBox, which does not have this feature.
 
