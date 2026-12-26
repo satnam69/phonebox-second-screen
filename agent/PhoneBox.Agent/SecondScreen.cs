@@ -19,7 +19,7 @@ internal interface IVirtualDisplayDriver : IDisposable
 /// </summary>
 internal sealed class SecondScreen(Func<IVirtualDisplayDriver?> open, Action extendDesktop)
 {
-    private const int PingMs = 40;
+    private const int PingMs = 20;
     /// <summary>After a gap this long (sleep, hibernation) the driver has already dropped the monitor.</summary>
     private const int LostMs = 2000;
 
@@ -57,7 +57,7 @@ internal sealed class SecondScreen(Func<IVirtualDisplayDriver?> open, Action ext
             try { index = driver.Add(); }
             catch { driver.Dispose(); throw; }
             var session = new Session(driver, index);
-            session.Pinger = new Thread(() => KeepAlive(session)) { IsBackground = true, Name = "second-screen" };
+            session.Pinger = new Thread(() => KeepAlive(session)) { IsBackground = true, Name = "second-screen", Priority = ThreadPriority.Highest };
             _session = session;
             session.Pinger.Start();
         }

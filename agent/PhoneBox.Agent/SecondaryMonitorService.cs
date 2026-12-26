@@ -50,6 +50,7 @@ public sealed class SecondaryMonitorService : IHostedService, IDisposable
     private string? _lastError;
     private (VirtualDisplayProbe, bool)? _probe;
     private long _probedAt;
+    private int _restarts;
     private bool _disposed;
 
     public event Action<MonitorStatus>? StatusChanged;
@@ -289,6 +290,7 @@ public sealed class SecondaryMonitorService : IHostedService, IDisposable
 
     private async Task StartCaptureAndAttachNoLockAsync(CancellationToken ct)
     {
+        if (_captureTask is { IsCompleted: false }) return; // already running: a second switch-on must not start another
         var cfg = _config.Get().Monitor;
         var ffmpeg = _findFfmpeg();
         if (ffmpeg is null)
@@ -309,7 +311,12 @@ public sealed class SecondaryMonitorService : IHostedService, IDisposable
         _bounds = bounds;
         _lastError = null;
         _nalBuffer.Reset();
+        StartCapture(ffmpeg, bounds, cfg);
+    }
 
+    private void StartCapture(string ffmpeg, DisplayBounds bounds, MonitorConfig cfg)
+    {
+        _captureCts?.Dispose();
         _captureCts = new CancellationTokenSource();
         var captureToken = _captureCts.Token;
         _captureTask = Task.Run(() => CaptureLoopAsync(ffmpeg, bounds, cfg, captureToken), captureToken);
@@ -330,8 +337,9 @@ public sealed class SecondaryMonitorService : IHostedService, IDisposable
 
     private async Task StopCaptureAndDetachNoLockAsync(CancellationToken ct)
     {
-        try { _captureCts?.Cancel(); } catch { }
+        // kill first: cancelling ends the read loop, which disposes the process and would leave ffmpeg running
         try { _ffmpegProcess?.Kill(entireProcessTree: true); } catch { }
+        try { _captureCts?.Cancel(); } catch { }
         if (_captureTask is not null)
         {
             try { await _captureTask.WaitAsync(TimeSpan.FromSeconds(2), ct); } catch { }
@@ -350,6 +358,7 @@ public sealed class SecondaryMonitorService : IHostedService, IDisposable
     private async Task CaptureLoopAsync(string ffmpegPath, DisplayBounds bounds, MonitorConfig cfg, CancellationToken ct)
     {
         var args = _backend.BuildFfmpegArgs(bounds, cfg);
+        var started = Environment.TickCount64;
         var psi = new ProcessStartInfo(ffmpegPath)
         {
             RedirectStandardOutput = true,
@@ -378,6 +387,7 @@ public sealed class SecondaryMonitorService : IHostedService, IDisposable
                 var n = await stdout.ReadAsync(readBuf, ct);
                 if (n <= 0) break;
 
+                _lastError = null;
                 var units = _nalBuffer.Push(readBuf.AsSpan(0, n));
                 foreach (var nal in units)
                 {
@@ -398,6 +408,36 @@ public sealed class SecondaryMonitorService : IHostedService, IDisposable
         {
             _lastError = ex.Message;
             _log.LogWarning("Secondary monitor capture stopped: {Msg}", ex.Message);
+        }
+
+        if (ct.IsCancellationRequested) return;
+        // the capture also ends when Windows is still arranging the screens: start it again, but not for ever
+        if (Environment.TickCount64 - started > 60_000) _restarts = 0;
+        if (++_restarts > 3) return;
+        _log.LogWarning("Secondary monitor capture ended ({Error}): starting it again", _lastError);
+        _ = Task.Run(() => RestartAsync(ct));
+    }
+
+    private async Task RestartAsync(CancellationToken stopped)
+    {
+        await Task.Delay(2000);
+        await _gate.WaitAsync();
+        try
+        {
+            if (stopped.IsCancellationRequested || _disposed || !_config.Get().Monitor.Enabled) return;
+            // plugging the monitor in again blinks every screen, so that is the last try (the monitor may be gone)
+            if (_restarts < 3 && _bounds is { } bounds && _findFfmpeg() is { } ffmpeg)
+            {
+                _nalBuffer.Reset();
+                StartCapture(ffmpeg, bounds, _config.Get().Monitor);
+                return;
+            }
+            await StopCaptureAndDetachNoLockAsync(CancellationToken.None);
+            await StartCaptureAndAttachNoLockAsync(CancellationToken.None);
+        }
+        finally
+        {
+            _gate.Release();
         }
     }
 
