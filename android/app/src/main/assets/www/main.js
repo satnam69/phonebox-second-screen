@@ -102,7 +102,7 @@ export const $ = (id) => document.getElementById(id);
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['weatherLocation', 'battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setPcLook', 'setBrightness', 'setHomeScreen', 'setCallScreen', 'setOrientation',
   'setPinned', 'setVolumeKeys', 'graphics', 'setGraphics', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'setBluetoothMic', 'trackpad', 'trackpadDrop', 'screenVideo', 'screenVideoPlace', 'screenVideoStop', 'clipboardText', 'setClipboardText', 'postClipboard', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneMediaPlayers', 'phoneMediaPlayerIcon', 'selectPhoneMediaPlayer', 'openPhoneMediaPlayer', 'setPhoneMediaPlayerOrder', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'openGitHubPullRequestHost', 'nextAlarm', 'openAlarms', 'setTorch',
-  'phoneApps', 'appInfo', 'appBadges', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'postOpencodeChat', 'cancelOpencodeChat', 'speakHaVoice', 'speakNotification', 'stopHaVoice', 'systemTheme', 'pluginRecovery', 'canMinimize', 'minimizePanel', 'watchOtherPcs'];
+  'phoneApps', 'appInfo', 'appBadges', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'postOpencodeChat', 'cancelOpencodeChat', 'speakHaVoice', 'speakNotification', 'stopHaVoice', 'systemTheme', 'pluginRecovery', 'canMinimize', 'minimizePanel', 'watchOtherPcs', 'monitorPage'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
 // Live preview inside the agent's layout editor: the layout comes from the editor (unsaved), not from the agent.
@@ -4551,6 +4551,7 @@ function idleDue() {
 }
 
 function softGo(i) {
+  if (pages[curPage]?.id === 'screen') return; // the second screen is in use: its touches go to the computer, not here
   if (i === curPage) return;
   // with Fade/Zoom selected goPage's own animation is the transition, near or far; slide keeps the paths below
   if (scrollBehavior() === 'auto' || pageAnimation() !== 'slide' || slotGap(i, curPage) === 1) { goPage(i, slotGap(i, curPage) > 1, false, true); return; }
@@ -4799,6 +4800,9 @@ export function onScroll() {
   closeDiscordMore();
   if (prev >= 0 && prev !== p) mirrorOpen = null; // LCD image retention counts from here
   curPage = p;
+  // the page with the id "screen" is the second screen: the app covers it with the computer's monitor
+  bridge?.monitorPage?.(pages.some((pg) => pg.id === 'screen'), pages[p]?.id === 'screen');
+  window.leaveMonitorPage = () => goPage(0, true);
   // a smooth goPage() over several pages passes the ones between: they are still its move, until it lands or runs out
   const going = !!goingTo && Date.now() < goingTo.until;
   if (!going || goingTo.page === p) goingTo = null;

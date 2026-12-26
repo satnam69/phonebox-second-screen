@@ -81,6 +81,9 @@ Android will not install this app over the original one: uninstall that first, i
 rate, bit rate and touch. Switch it on there, from the tray menu, or with a key using the *second screen* preset. The
 phone goes full screen by itself; the *Panel* button on it returns to PhoneBox.
 
+To keep it on a page of its own instead, add a page with the id `screen` (for example as page 2): the monitor then shows
+only while you are on that page, and *Panel* returns to the first page.
+
 ## What you can do
 
 | Use it for | What appears on the phone |

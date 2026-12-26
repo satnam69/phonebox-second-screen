@@ -192,6 +192,9 @@ class MainActivity : Activity(), SensorEventListener {
     private val otherPcsWatch by otherPcsWatchLazy
     private lateinit var stream: AgentStream
     private var monitorView: SecondaryMonitorView? = null
+    // with a "screen" page the monitor shows on that page only; without one it takes over as soon as it is switched on
+    @Volatile private var monitorHasPage = false
+    @Volatile private var monitorOnPage = false
     @Volatile private var monitorEnabledOnPc = false
     @Volatile private var monitorDismissedLocally = false
     @Volatile private var monitorWidth = 1920
@@ -710,6 +713,7 @@ class MainActivity : Activity(), SensorEventListener {
         monitorView = SecondaryMonitorView(this, link) {
             monitorDismissedLocally = true
             hideSecondaryMonitor()
+            if (monitorHasPage) web.evaluateJavascript("window.leaveMonitorPage && window.leaveMonitorPage()", null)
         }.apply { visibility = View.GONE }
         root.addView(monitorView, android.widget.FrameLayout.LayoutParams(
             android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
@@ -1603,7 +1607,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun showSecondaryMonitor(width: Int, height: Int, alwaysOn: Boolean) {
         runOnUiThread {
-            if (destroyed) return@runOnUiThread
+            if (destroyed || (monitorHasPage && !monitorOnPage)) return@runOnUiThread
             if (alwaysOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             monitorView?.start(width, height)
             hideSystemUi()
@@ -1979,6 +1983,17 @@ class MainActivity : Activity(), SensorEventListener {
 
         @JavascriptInterface
         fun phoneMute(key: String): Boolean = ok(key) && phoneAudioAllowed() && PhoneMediaMonitor.toggleMute(applicationContext)
+
+        @JavascriptInterface
+        fun monitorPage(key: String, hasPage: Boolean, onPage: Boolean) {
+            if (!ok(key)) return
+            val arrived = onPage && !monitorOnPage
+            monitorHasPage = hasPage
+            monitorOnPage = onPage
+            if (arrived) monitorDismissedLocally = false
+            if (hasPage && !onPage) hideSecondaryMonitor()
+            else if (arrived && monitorEnabledOnPc) showSecondaryMonitor(monitorWidth, monitorHeight, monitorAlwaysOn)
+        }
 
         @JavascriptInterface
         fun enterSecondaryMonitor(key: String): Boolean {
