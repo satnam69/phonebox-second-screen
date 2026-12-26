@@ -8,7 +8,7 @@ public sealed class MonitorConfig
 {
     public const int MinWidth = 640, MaxWidth = 3840, DefaultWidth = 1920;
     public const int MinHeight = 480, MaxHeight = 2160, DefaultHeight = 1080;
-    public const int MinFps = 10, MaxFps = 60, DefaultFps = 30;
+    public const int MinFps = 10, MaxFps = 60, DefaultFps = 60;
     public const int MinBitrateMbps = 2, MaxBitrateMbps = 30, DefaultBitrateMbps = 8;
 
     /// <summary>Whether the secondary monitor feature is currently turned on from the PC.</summary>

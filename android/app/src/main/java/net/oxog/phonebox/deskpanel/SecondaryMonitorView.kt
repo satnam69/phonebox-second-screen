@@ -308,6 +308,9 @@ class SecondaryMonitorView(
                     if (android.os.Build.VERSION.SDK_INT >= 30) {
                         setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
                     }
+                    // show each frame at once: real-time priority, and Qualcomm's own low latency switch
+                    setInteger(MediaFormat.KEY_PRIORITY, 0)
+                    setInteger("vendor.qti-ext-dec-low-latency.enable", 1)
                 }
                 val mc = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
                 mc.configure(format, surface, null, 0)
@@ -338,7 +341,7 @@ class SecondaryMonitorView(
                 val flags = if (isConfig) MediaCodec.BUFFER_FLAG_CODEC_CONFIG else 0
                 mc.queueInputBuffer(inIdx, 0, nal.size, System.nanoTime() / 1000L, flags)
             }
-            outIdx = mc.dequeueOutputBuffer(info, 0)
+            outIdx = mc.dequeueOutputBuffer(info, if (isFrame(nal)) 12_000L else 0L)
             while (outIdx >= 0) {
                 mc.releaseOutputBuffer(outIdx, true)
                 outIdx = mc.dequeueOutputBuffer(info, 0)
@@ -348,6 +351,9 @@ class SecondaryMonitorView(
             releaseCodec()
         }
     }
+
+    // a picture (NAL type 1 or 5), not the settings that go before it
+    private fun isFrame(nal: ByteArray) = nal.size > 4 && ((nal[4].toInt() and 0x1F) == 1 || (nal[4].toInt() and 0x1F) == 5)
 
     @Synchronized
     private fun releaseCodec() {

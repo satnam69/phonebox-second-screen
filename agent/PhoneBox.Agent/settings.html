@@ -1989,7 +1989,7 @@ codex</pre>
           <div class="field" style="max-width:160px"><label for="monitorSide">Position</label><select id="monitorSide"><option value="right">Right of main</option><option value="left">Left of main</option></select></div>
           <div class="field" style="max-width:130px"><label for="monitorWidth">Width</label><input type="number" id="monitorWidth" min="640" max="3840" step="2" value="1920"></div>
           <div class="field" style="max-width:130px"><label for="monitorHeight">Height</label><input type="number" id="monitorHeight" min="480" max="2160" step="2" value="1080"></div>
-          <div class="field" style="max-width:110px"><label for="monitorFps">FPS</label><input type="number" id="monitorFps" min="10" max="60" value="30"></div>
+          <div class="field" style="max-width:110px"><label for="monitorFps">FPS</label><input type="number" id="monitorFps" min="10" max="60" value="60"></div>
           <div class="field" style="max-width:130px"><label for="monitorBitrate">Bitrate (Mbps)</label><input type="number" id="monitorBitrate" min="2" max="30" value="8"></div>
         </div>
         <div class="row" style="gap:16px;margin-top:8px;flex-wrap:wrap;align-items:center">
@@ -12878,7 +12878,7 @@ $('ignoredDeviceSerials').addEventListener('input', renderIgnoredNames);
       $('monitorSide').value = s.side || 'right';
       wEl.value = s.width || 1920;
       hEl.value = s.height || 1080;
-      fpsEl.value = s.fps || 30;
+      fpsEl.value = s.fps || 60;
       brEl.value = s.bitrateMbps || 8;
       touchEl.checked = s.touchInput !== false;
       alwaysEl.checked = s.alwaysOnPhone !== false;
@@ -12930,7 +12930,7 @@ $('ignoredDeviceSerials').addEventListener('input', renderIgnoredNames);
           side: $('monitorSide').value,
           width: parseInt(wEl.value, 10) || 1920,
           height: parseInt(hEl.value, 10) || 1080,
-          fps: parseInt(fpsEl.value, 10) || 30,
+          fps: parseInt(fpsEl.value, 10) || 60,
           bitrateMbps: parseInt(brEl.value, 10) || 8,
           touchInput: !!touchEl.checked,
           alwaysOnPhone: !!alwaysEl.checked

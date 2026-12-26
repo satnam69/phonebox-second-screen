@@ -140,6 +140,22 @@ internal sealed class WindowsVirtualDisplay : IVirtualDisplayBackend
     public string[] BuildFfmpegArgs(DisplayBounds bounds, MonitorConfig cfg)
     {
         var bitrate = $"{cfg.BitrateMbps}M";
+        // On an NVIDIA card the graphics chip copies and encodes the screen; GDI and x264 manage about 24 frames a second.
+        if (NvidiaOutput(bounds) is { } output)
+            return
+            [
+                "-hide_banner", "-loglevel", "error",
+                "-filter_complex", $"ddagrab=output_idx={output}:framerate={cfg.Fps}",
+                "-c:v", "h264_nvenc",
+                "-preset", "p1", "-tune", "ull", "-zerolatency", "1", "-delay", "0",
+                "-profile:v", "baseline", "-bf", "0",
+                "-g", Math.Max(15, cfg.Fps).ToString(),
+                "-rc", "cbr", "-b:v", bitrate, "-maxrate", bitrate,
+                "-bufsize", $"{Math.Max(1, cfg.BitrateMbps * 1000 / cfg.Fps * 2)}k",
+                "-flush_packets", "1",
+                "-f", "h264",
+                "pipe:1"
+            ];
         return
         [
             "-hide_banner", "-loglevel", "error",
@@ -169,6 +185,50 @@ internal sealed class WindowsVirtualDisplay : IVirtualDisplayBackend
             "pipe:1"
         ];
     }
+
+    /// <summary>The number ffmpeg's ddagrab knows this monitor by, when the first graphics card is NVIDIA and drives it;
+    /// null otherwise (the slower GDI capture then does the work).</summary>
+    private static int? NvidiaOutput(DisplayBounds bounds)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        var iid = new Guid("770aae78-f26f-4dba-a829-253c83d1b387"); // IDXGIFactory1
+        if (CreateDXGIFactory1(ref iid, out var factory) != 0) return null;
+        var adapter = IntPtr.Zero;
+        var desc = Marshal.AllocHGlobal(512);
+        try
+        {
+            if (Method<EnumChild>(factory, 7)(factory, 0, out adapter) != 0) return null;
+            // DXGI_ADAPTER_DESC: WCHAR Description[128], then VendorId
+            if (Method<GetDesc>(adapter, 8)(adapter, desc) != 0 || Marshal.ReadInt32(desc, 256) != 0x10DE) return null;
+            for (uint i = 0; Method<EnumChild>(adapter, 7)(adapter, i, out var monitor) == 0; i++)
+            {
+                // DXGI_OUTPUT_DESC: WCHAR DeviceName[32], then RECT DesktopCoordinates
+                var found = Method<GetDesc>(monitor, 7)(monitor, desc) == 0
+                    && Marshal.ReadInt32(desc, 64) == bounds.X && Marshal.ReadInt32(desc, 68) == bounds.Y;
+                Marshal.Release(monitor);
+                if (found) return (int)i;
+            }
+            return null;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(desc);
+            if (adapter != IntPtr.Zero) Marshal.Release(adapter);
+            Marshal.Release(factory);
+        }
+    }
+
+    private static T Method<T>(IntPtr com, int slot) where T : Delegate =>
+        Marshal.GetDelegateForFunctionPointer<T>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(com), slot * IntPtr.Size));
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate int EnumChild(IntPtr self, uint index, out IntPtr child);
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate int GetDesc(IntPtr self, IntPtr desc);
+
+    [DllImport("dxgi.dll")]
+    private static extern int CreateDXGIFactory1(ref Guid riid, out IntPtr factory);
 
     public void InjectInput(DisplayBounds bounds, MonitorInputEvent input)
     {
